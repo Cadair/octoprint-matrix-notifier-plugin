@@ -13,6 +13,14 @@ import markdown
 from nio.api import Api
 
 
+class MatrixError(RuntimeError):
+    """An error response returned by a Matrix server."""
+
+    def __init__(self, errcode, error=None):
+        self.errcode = errcode
+        super().__init__(f"{errcode}: {error}" if error else errcode)
+
+
 class SimpleMatrixClient:
     """
     A simple matrix client.
@@ -42,8 +50,10 @@ class SimpleMatrixClient:
         )
 
         resp = urlopen(req)
-        # TODO: Detect matrix errors here
-        return json.loads(resp.read())
+        response = json.loads(resp.read())
+        if isinstance(response, dict) and "errcode" in response:
+            raise MatrixError(response["errcode"], response.get("error"))
+        return response
 
     def room_resolve_alias(self, room_alias):
         method, path = Api.room_resolve_alias(room_alias)
